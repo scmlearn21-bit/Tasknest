@@ -416,7 +416,7 @@ const CFG=window.TASKNEST_CONFIG||{};let sb=null,U=null,pushT=null;
 try{if(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey)}catch(e){}
 async function authSubmit(){if(!sb){toast('Accounts switch on once the Supabase project is connected.');return}
   const email=$('aEmail').value.trim(),password=$('aPass').value;
-  const r=authMode==='up'?await sb.auth.signUp({email,password,options:{data:{name:$('aName').value.trim()}}}):await sb.auth.signInWithPassword({email,password});
+  const r=authMode==='up'?await sb.auth.signUp({email,password,options:{data:{name:$('aName').value.trim()},emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
   if(r.error)toast(r.error.message);else if(authMode==='up'&&!r.data.session)toast('Check your email to confirm your account.')}
 function pushRemote(){if(!sb||!U)return;clearTimeout(pushT);pushT=setTimeout(()=>sb.from('planner_state').upsert({user_id:U.id,data:S,updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.warn(r.error)}),800)}
 async function pullRemote(){const r=await sb.from('planner_state').select('data').eq('user_id',U.id).maybeSingle();
