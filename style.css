@@ -221,6 +221,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .schemes button{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 8px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:14px}
 .schemes i{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(28,21,48,.08)}
 .schemes b{min-width:28px;text-align:center;font-weight:600}
+.tiles.imp{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}.tiles.imp b{font-size:19px;white-space:normal;line-height:1.25}
 .bgp{background:var(--ground)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
 .bgp[data-p=dots]{background-image:radial-gradient(color-mix(in srgb,var(--ink) 25%,transparent) 1px,transparent 1.4px)!important;background-size:7px 7px!important}
 .bgp[data-p=grid]{background-image:linear-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--ink) 14%,transparent) 1px,transparent 1px)!important;background-size:7px 7px!important}
