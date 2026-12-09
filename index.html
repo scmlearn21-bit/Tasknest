@@ -205,8 +205,9 @@
 
 <div class="ov" id="imp"><div class="sheet">
   <h2>Import from Genesis</h2>
-  <p class="hint" style="margin:0">In Genesis, open Gradebook and pick a class, press Ctrl+P (Cmd+P on Mac) and save it as a PDF. Then choose the file here. It is read in your browser and never uploaded.</p>
+  <p class="hint" style="margin:0">In Genesis, open Gradebook, pick a class and open its Course Summary, then press Ctrl+P (Cmd+P on Mac) and save it as a PDF. Then choose the file here. It is read in your browser and never uploaded.</p>
   <div class="drop"><input type="file" id="pdfIn" accept="application/pdf" aria-label="Genesis PDF"><div id="impStat">No file chosen yet</div></div>
+  <div id="impInfo"></div>
   <div id="impPrev"></div>
   <div class="row"><select id="impCls" aria-label="Import into class"></select><span style="display:flex;gap:8px"><button class="btn o" data-act="close">Cancel</button><button class="btn" data-act="doimp" id="impBtn" disabled>Import</button></span></div>
 </div></div>
