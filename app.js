@@ -63,12 +63,14 @@ function sample(role='k12'){const r=RD[role]||RD.k12;
   [1,2,4,6].forEach((d,i)=>days[add(T,-d)].win=r.wins[i]);
   const classes=r.classes.map(([name,c,cr,mode,cats,items])=>({id:uid(),name,c,cr,mode,cats:cats.map(([n,w])=>({n,w})),items:items.map(([n,cat,e,p])=>({id:uid(),n,cat,e,p}))}));
   return {v:2,role,isSample:true,theme:'auto',subjects,tasks,habits,projects,focus:{work:25,ratio:5,flow:false,streak:35,log},classes,wellness:{days}}}
+function blank(role){const d={v:2,role,isSample:false,theme:'auto',subjects:(RD[role]||RD.k12).subj.map(([name,color])=>({name,color})),tasks:[],habits:[],projects:[],focus:{work:25,ratio:5,flow:false,streak:0,log:[]},classes:[],wellness:{days:{}}};if(!role)delete d.role;return d}
+const KEEP=d=>({theme:d.theme,scheme:d.scheme,font:d.font,bg:d.bg});
 function migrate(d){if(!d||typeof d!=='object')return sample();
   if(d.v!==2){const s=sample();d.subjects=(d.tags||[]).map((name,i)=>({name,color:PAL[i%PAL.length]}));delete d.tags;
     Object.assign(d,{v:2,theme:'auto',focus:{work:25,ratio:5,flow:false,streak:0,log:[]},classes:[],wellness:{days:{}}});(d.tasks||[]).forEach(t=>{t.notes=t.notes||'';t.repeat=t.repeat||'none';if(t.done&&!t.doneAt)t.doneAt=t.due});if(!d.subjects.length)d.subjects=s.subjects}
   return d}
 let S,sel=T,month=T.slice(0,7),filter='all',undoFn=null,tmr,wDay=T,curCls=null,editId=null,authMode='in',parsed=[],pInfo=null;
-function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}const d=sample();delete d.role;return d}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const d=migrate(JSON.parse(r));return d.isSample?Object.assign(blank(d.role),KEEP(d)):d}}catch(e){}return blank()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof pushRemote==='function')pushRemote()}
 function fix(){S.focus=Object.assign({work:25,ratio:5,flow:false,streak:0,log:[]},S.focus||{});}
 const subj=n=>S.subjects.find(s=>s.name===n);
@@ -301,7 +303,7 @@ const initTheme=document.documentElement.dataset.theme;
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const SUN='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
 function applyTheme(){const r=document.documentElement;if(S.font&&S.font!=='modern')r.dataset.font=S.font;else delete r.dataset.font;if(S.bg&&S.bg!=='plain')r.dataset.bg=S.bg;else delete r.dataset.bg;if(S.scheme&&S.scheme!=='sky')r.dataset.scheme=S.scheme;else delete r.dataset.scheme;if(S.theme==='auto'){if(initTheme)r.dataset.theme=initTheme;else delete r.dataset.theme}else r.dataset.theme=S.theme;const f=document.getElementById('tFlip');if(f)f.innerHTML=isDark()?SUN+'Light':MOON+'Dark'}
-function tagOpts(){const o=S.subjects.map(s=>`<option>${esc(s.name)}</option>`).join('');['tTag','dTag','eTag'].forEach(id=>{const v=$(id).value;$(id).innerHTML=o;if(v)$(id).value=v})}
+function tagOpts(){const o=S.subjects.map(s=>`<option>${esc(s.name)}</option>`).join('');['tTag','dTag','eTag'].forEach(id=>{const v=$(id).value;$(id).innerHTML=o;if(v&&S.subjects.some(x=>x.name===v))$(id).value=v})}
 const VIEWS={today:['Today',renderToday],calendar:['Calendar',renderCal],projects:['Projects',renderProjects],focus:['Focus',renderFocus],grades:['Grades',renderGrades],habits:['Habits',renderHabits],wellness:['Wellness',renderWellness],stats:['Stats',renderStats],settings:['Settings',renderSettings]};
 function render(){save();const RL=ROLES[S.role]||ROLES.k12;let v=(location.hash||'#today').slice(1);if(v==='grades'&&!RL.grades)v='today';const view=VIEWS[v]?v:'today';
   $('navGrades').hidden=$('mlGrades').hidden=!RL.grades;$('tHead').textContent=RL.tasks;$('tTitle').placeholder=RL.ph;$('note').hidden=!S.isSample;
@@ -367,7 +369,7 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('ov')){if(e
   else if(a==='font'){S.font=b.dataset.f;applyTheme()}
   else if(a==='bg'){S.bg=b.dataset.b;applyTheme()}
   else if(a==='more'){$('moreOv').classList.add('on');return}
-  else if(a==='role'){const r=b.dataset.r;if(!S.role||S.isSample){const keep={theme:S.theme,scheme:S.scheme,font:S.font,bg:S.bg};S=Object.assign(sample(r),keep);tagOpts()}else S.role=r;$('welcome').classList.remove('on');toast('Set up for '+ROLES[r].name)}
+  else if(a==='role'){const r=b.dataset.r;if(!S.role||S.isSample){S=Object.assign(blank(r),KEEP(S));tagOpts()}else{S.role=r;if(!S.tasks.length&&!S.classes.length&&!S.focus.log.length){S.subjects=blank(r).subjects;tagOpts()}}$('welcome').classList.remove('on');toast('Set up for '+ROLES[r].name)}
   else if(a==='themeflip'){S.theme=isDark()?'light':'dark';applyTheme()}
   else if(a==='authmode')authMode=b.dataset.m;
   else if(a==='google'){if(!sb){toast('Google sign-in turns on once Supabase is connected.');return}sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});return}
