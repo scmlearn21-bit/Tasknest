@@ -65,7 +65,7 @@ function sample(role='k12'){const r=RD[role]||RD.k12;
   return {v:2,role,isSample:true,theme:'auto',subjects,tasks,habits,projects,focus:{work:25,ratio:5,flow:false,streak:35,log},classes,wellness:{days}}}
 function blank(role){const d={v:2,role,isSample:false,theme:'auto',subjects:(RD[role]||RD.k12).subj.map(([name,color])=>({name,color})),tasks:[],habits:[],projects:[],focus:{work:25,ratio:5,flow:false,streak:0,log:[]},classes:[],wellness:{days:{}}};if(!role)delete d.role;return d}
 const KEEP=d=>({theme:d.theme,scheme:d.scheme,font:d.font,bg:d.bg});
-function migrate(d){if(!d||typeof d!=='object')return sample();
+function migrate(d){if(!d||typeof d!=='object')return blank();if(d.isSample)return Object.assign(blank(d.role),KEEP(d));
   if(d.v!==2){const s=sample();d.subjects=(d.tags||[]).map((name,i)=>({name,color:PAL[i%PAL.length]}));delete d.tags;
     Object.assign(d,{v:2,theme:'auto',focus:{work:25,ratio:5,flow:false,streak:0,log:[]},classes:[],wellness:{days:{}}});(d.tasks||[]).forEach(t=>{t.notes=t.notes||'';t.repeat=t.repeat||'none';if(t.done&&!t.doneAt)t.doneAt=t.due});if(!d.subjects.length)d.subjects=s.subjects}
   return d}
