@@ -67,7 +67,7 @@ function migrate(d){if(!d||typeof d!=='object')return sample();
   if(d.v!==2){const s=sample();d.subjects=(d.tags||[]).map((name,i)=>({name,color:PAL[i%PAL.length]}));delete d.tags;
     Object.assign(d,{v:2,theme:'auto',focus:{work:25,ratio:5,flow:false,streak:0,log:[]},classes:[],wellness:{days:{}}});(d.tasks||[]).forEach(t=>{t.notes=t.notes||'';t.repeat=t.repeat||'none';if(t.done&&!t.doneAt)t.doneAt=t.due});if(!d.subjects.length)d.subjects=s.subjects}
   return d}
-let S,sel=T,month=T.slice(0,7),filter='all',undoFn=null,tmr,wDay=T,curCls=null,editId=null,authMode='in',parsed=[];
+let S,sel=T,month=T.slice(0,7),filter='all',undoFn=null,tmr,wDay=T,curCls=null,editId=null,authMode='in',parsed=[],pInfo=null;
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}const d=sample();delete d.role;return d}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof pushRemote==='function')pushRemote()}
 function fix(){S.focus=Object.assign({work:25,ratio:5,flow:false,streak:0,log:[]},S.focus||{});}
@@ -206,11 +206,31 @@ let pdfReady=null;
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function loadPdf(){const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   return pdfReady||=loadScript(B+'pdf.min.js').then(()=>loadScript(B+'pdf.worker.min.js')).then(()=>{const L=window.pdfjsLib||window['pdfjs-dist/build/pdf'];L.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';return L})}
-async function readPdf(file){const L=await loadPdf();const pdf=await L.getDocument({data:await file.arrayBuffer()}).promise;const lines=[];
+async function readPdf(file){const L=await loadPdf();const pdf=await L.getDocument({data:await file.arrayBuffer()}).promise;const items=[],lines=[];
   for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),tc=await pg.getTextContent(),rows={};
-    tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push(it)});
+    tc.items.forEach(it=>{const t=it.str.trim();if(!t)return;items.push(t);const y=Math.round(it.transform[5]/3);(rows[y]=rows[y]||[]).push(it)});
     Object.keys(rows).map(Number).sort((a,b)=>b-a).forEach(y=>lines.push(rows[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).join(' ')))}
-  return lines}
+  return {items,lines}}
+/* Genesis gradebook reader, tuned on a real Course Summary printout */
+function parseGenesis(it){
+  const SC=/^(-?\d+(?:\.\d+)?) \/ (\d+(?:\.\d+)?)$/,DT=/^\d{1,2}\/\d{1,2}$/,PCT=/^-?\d+(?:\.\d+)? ?%$/;
+  let name='';const ci=it.findIndex(s=>/^Course Summary for/i.test(s));
+  if(ci>=0)name=(it[ci].replace(/^Course Summary for\s*/i,'')||it[ci+1]||'').trim();
+  let mp=null;const mi=it.findIndex(s=>/Grade:\s*$/i.test(s)&&/Marking Period/i.test(s));if(mi>=0&&PCT.test(it[mi+1]||''))mp=parseFloat(it[mi+1]);
+  const cats=[];const gi=it.indexOf('Grading Information');
+  if(gi>=0){let end=it.indexOf('Class Attendance Summary',gi);if(end<0)end=Math.min(it.length,gi+60);
+    for(let k=gi+1;k<end-1;k++){const n=it[k];if(/^[A-Za-z][A-Za-z &\/\-]*$/.test(n)&&!/^(Category|Weight|Marking Period.*|MP\d Avg)$/i.test(n)&&PCT.test(it[k+1])){cats.push({n,w:parseFloat(it[k+1])});k++}}}
+  const known=cats.map(c=>c.n).concat(['Summative','Formative','Performance Assessments','Homework','Classwork','Tests','Quizzes','Labs','Projects','Major','Minor','Participation','Assessments']);
+  const rows=[];
+  for(let k=0;k<it.length;k++){const m=it[k].match(SC);if(!m)continue;
+    const e=+m[1],p=+m[2];if(!(p>0)||p>1000)continue;
+    let cat='',nm='';
+    for(let j=k-1;j>=Math.max(0,k-10);j--){if(SC.test(it[j])||PCT.test(it[j]))break;if(known.includes(it[j])){cat=it[j];if(j+1<k)nm=it[j+1];break}}
+    if(!nm){for(let j=k+1;j<Math.min(it.length,k+20);j++){if(DT.test(it[j])&&it[j+1]&&!SC.test(it[j+1])&&!DT.test(it[j+1])){nm=it[j+1];break}}}
+    nm=(nm||'Assignment').replace(/\s+/g,' ').trim().slice(0,70);
+    rows.push({n:nm,cat:cat||'Other',e,p,on:true})}
+  return {name,mp,cats,rows}}
+
 const CATW=['Test','Quiz','Homework','Classwork','Lab','Project','Participation','Major','Minor','Assessment','Essay','Exam'];
 function parseLines(lines){const out=[];
   lines.forEach(l=>{if(/not graded|exempt|ungraded|missing/i.test(l)&&!/\d+\s*\/\s*\d+/.test(l))return;
@@ -221,7 +241,9 @@ function parseLines(lines){const out=[];
     let n=s.slice(0,m.index).replace(/\d+(\.\d+)?%/g,'').replace(/\b(MP|Q)\d\b/g,'').replace(/\s+/g,' ').trim();
     if(n.length<2||n.length>90)return;out.push({id:uid(),n,cat,e,p,on:true})});
   return out}
-function renderImp(){$('impCls').innerHTML=S.classes.map(c=>`<option value="${c.id}">Into ${esc(c.name)}</option>`).join('')+'<option value="new">Into a new class</option>';
+function renderImp(){const nm=pInfo?.name||'';const match=S.classes.find(c=>nm&&c.name.toLowerCase()===nm.toLowerCase());
+  $('impCls').innerHTML=S.classes.map(c=>`<option value="${c.id}"${match&&match.id===c.id?' selected':''}>Into ${esc(c.name)}</option>`).join('')+`<option value="new"${match?'':' selected'}>Into a new class${nm?': '+esc(nm):''}</option>`;
+  $('impInfo').innerHTML=pInfo&&parsed.length?`<div class="tiles imp" style="margin:0"><div class="st"><b>${esc(nm||'Class')}</b><span>Class found</span></div>${pInfo.mp!=null?`<div class="st"><b>${pInfo.mp}%</b><span>Genesis grade</span></div>`:''}${pInfo.cats.length?`<div class="st"><b>${pInfo.cats.map(c=>esc(c.n)+' '+c.w+'%').join(', ')}</b><span>Category weights</span></div>`:''}</div>`:'';
   $('impPrev').innerHTML=parsed.length?`<div class="scroll" style="max-height:280px;overflow:auto"><table><thead><tr><th></th><th>Assignment</th><th>Category</th><th class="n">Score</th></tr></thead><tbody>${parsed.map((r,i)=>`<tr><td><input type="checkbox" data-pi="${i}" ${r.on?'checked':''} aria-label="Include ${esc(r.n)}" style="height:20px;width:20px"></td><td>${esc(r.n)}</td><td>${esc(r.cat)}</td><td class="n">${r.e} / ${r.p}</td></tr>`).join('')}</tbody></table></div>`:'';
   $('impBtn').disabled=!parsed.some(r=>r.on)}
 
@@ -330,10 +352,10 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('ov')){if(e
   else if(a==='cmode')S.classes.find(c=>c.id===curCls).mode=b.dataset.m;
   else if(a==='cdel'){const i=S.classes.findIndex(c=>c.id===curCls),[c]=S.classes.splice(i,1);toast('Class deleted',()=>S.classes.splice(i,0,c))}
   else if(a==='idel'){const c=S.classes.find(c=>c.id===curCls),i=c.items.findIndex(x=>x.id===b.closest('[data-iid]').dataset.iid),[it]=c.items.splice(i,1);toast('Assignment deleted',()=>c.items.splice(i,0,it))}
-  else if(a==='openimp'){parsed=[];$('pdfIn').value='';$('impStat').textContent='No file chosen yet';renderImp();$('imp').classList.add('on');return}
-  else if(a==='doimp'){let c;if($('impCls').value==='new'){c={id:uid(),name:'Imported class',c:S.classes.length,mode:'simple',cats:[],items:[]};S.classes.push(c)}else c=S.classes.find(x=>x.id===$('impCls').value);
+  else if(a==='openimp'){parsed=[];pInfo=null;$('pdfIn').value='';$('impStat').textContent='No file chosen yet';renderImp();$('imp').classList.add('on');return}
+  else if(a==='doimp'){let c;if($('impCls').value==='new'){const pc=pInfo?.cats||[];c={id:uid(),name:pInfo?.name||'Imported class',c:S.classes.length,cr:3,mode:pc.length?'weighted':'simple',cats:pc.map(k=>({n:k.n,w:k.w})),items:[]};S.classes.push(c)}else{c=S.classes.find(x=>x.id===$('impCls').value);(pInfo?.cats||[]).forEach(k=>{const ex=c.cats.find(x=>x.n===k.n);if(ex)ex.w=k.w;else c.cats.push({n:k.n,w:k.w})});if(pInfo?.cats?.length)c.mode='weighted'}
     const rows=parsed.filter(r=>r.on);rows.forEach(r=>{if(!c.cats.some(k=>k.n===r.cat))c.cats.push({n:r.cat,w:0});c.items.push({id:uid(),n:r.n,cat:r.cat,e:r.e,p:r.p})});
-    curCls=c.id;closeOv();toast(`Imported ${rows.length} assignment${rows.length===1?'':'s'} into ${c.name}`)}
+    curCls=c.id;closeOv();const got=avg(c);toast(`Imported ${rows.length} into ${c.name}${pInfo?.mp!=null&&got!=null?`: ${got.toFixed(1)}% here, ${pInfo.mp}% in Genesis`:''}`)}
   else if(a==='mood'){const w=wd(wDay),m=+b.dataset.m;w.mood=w.mood===m?0:m}
   else if(a==='water'){const w=wd(wDay),n=+b.dataset.n;w.water=w.water===n?n-1:n}
   else if(a==='meal'){const w=wd(wDay);w.meals[b.dataset.k]=!w.meals[b.dataset.k]}
@@ -381,7 +403,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='fWork'){S.focus.work=Math.min(180,Math.max(5,+t.value||25));render()}
   else if(t.dataset.pi!=null){parsed[+t.dataset.pi].on=t.checked;$('impBtn').disabled=!parsed.some(r=>r.on)}
   else if(t.id==='pdfIn'&&t.files[0]){$('impStat').textContent='Reading your PDF…';parsed=[];renderImp();
-    readPdf(t.files[0]).then(lines=>{parsed=parseLines(lines);$('impStat').textContent=parsed.length?`Found ${parsed.length} graded assignment${parsed.length===1?'':'s'}. Untick anything that looks wrong.`:'No scores found. Make sure it is the Gradebook page with points like 18 / 20.';renderImp()})
+    readPdf(t.files[0]).then(({items,lines})=>{pInfo=parseGenesis(items);parsed=pInfo.rows;if(!parsed.length){parsed=parseLines(lines);pInfo={name:'',mp:null,cats:[],rows:parsed}}$('impStat').textContent=parsed.length?`Found ${parsed.length} graded assignment${parsed.length===1?'':'s'}. Untick anything that looks wrong.`:'No scores found. Make sure it is the Gradebook page with points like 18 / 20.';renderImp()})
       .catch(()=>{$('impStat').textContent='Could not read that PDF. Try printing it again from Genesis.'})}
 });
 document.addEventListener('input',e=>{if(e.target.id==='jText'||e.target.id==='jWin'){const w=wd(wDay);w.journal=$('jText').value;w.win=$('jWin').value;save();$('wSaved').textContent='Saved'}});
