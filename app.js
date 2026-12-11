@@ -567,7 +567,7 @@ function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)re
   const P=[...Array(140)].map(()=>({x:W/2+(Math.random()-.5)*W*.3,y:H*.45,vx:(Math.random()-.5)*26*devicePixelRatio,vy:(-Math.random()*26-8)*devicePixelRatio,s:(6+Math.random()*7)*devicePixelRatio,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:cols[Math.floor(Math.random()*cols.length)]}));
   const t0=performance.now();(function f(t){x.clearRect(0,0,W,H);P.forEach(p=>{p.vy+=.9*devicePixelRatio;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66);x.restore()});if(t-t0<2200)requestAnimationFrame(f);else c.remove()})(t0)}
 /* accounts: Supabase, used only when config.js and the library are loaded */
-const CFG=window.TASKNEST_CONFIG||{};const CITE=CFG.citenestUrl||'';let sb=null,U=null,pushT=null;
+const CFG=window.TASKNEST_CONFIG||{};const CITE=CFG.citenestUrl||'https://citenest.org';let sb=null,U=null,pushT=null;
 try{if(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey)}catch(e){}
 async function authSubmit(){if(!sb){toast('Accounts switch on once the Supabase project is connected.');return}
   const email=$('aEmail').value.trim(),password=$('aPass').value;
