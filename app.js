@@ -577,7 +577,7 @@ function pushRemote(){if(!sb||!U)return;clearTimeout(pushT);pushT=setTimeout(()=
 async function pullRemote(){const r=await sb.from('planner_state').select('data').eq('user_id',U.id).maybeSingle();
   if(r.data&&r.data.data){S=migrate(r.data.data);fix();applyTheme();tagOpts()}else{if(S.isSample){const keep={role:S.role,theme:S.theme,scheme:S.scheme,font:S.font,bg:S.bg,subjects:S.subjects};S={v:2,...keep,isSample:false,tasks:[],habits:[],projects:[],focus:{work:25,ratio:5,flow:false,streak:0,log:[]},classes:[],wellness:{days:{}}}}pushRemote()}
   render();if(!S.role)$('welcome').classList.add('on')}
-function acctUI(){$('acctIn').hidden=!U;$('authForm').hidden=!!U;if(U){const n=U.user_metadata?.name||U.user_metadata?.full_name||U.email;$('aWho').textContent=n;$('acct').textContent=String(n).trim()[0].toUpperCase();$('acct').setAttribute('aria-label','Account')}else{$('acct').textContent='Sign in'}}
+function acctUI(){$('aHint').textContent='Signing in syncs your planner across your phone, laptop and any other device.';$('acctIn').hidden=!U;$('authForm').hidden=!!U;if(U){const n=U.user_metadata?.name||U.user_metadata?.full_name||U.email;$('aWho').textContent=n;$('acct').textContent=String(n).trim()[0].toUpperCase();$('acct').setAttribute('aria-label','Account')}else{$('acct').textContent='Sign in'}}
 if(sb)sb.auth.onAuthStateChange((ev,session)=>{const was=U?.id;U=session?.user||null;acctUI();if(U&&U.id!==was)pullRemote();if(!U&&was)toast('Signed out')});
 function start(d){S=d&&d.v===2?d:load();fix();if(CITE){$('citeLink').href=CITE;$('citeLink').removeAttribute('data-act')}$('tDue').value=T;applyTheme();tagOpts();render();if(!S.role)$('welcome').classList.add('on')}
 start({});
