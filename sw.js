@@ -1,11 +1,12 @@
 // Tasknest offline support.
 // Online: always loads the newest files from GitHub, so your updates show up right away.
 // Offline: falls back to the last copy it saved.
-const CACHE = 'tasknest-v2';
+const CACHE = 'tasknest-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'favicon.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Save each file on its own, so one missing file can't break offline mode.
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(f => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
